@@ -13,7 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 add_action( 'init', 'lab_sqli_demo_handle' );
 
 function lab_sqli_demo_handle() {
-	if ( is_admin() || ! isset( $_GET['id'] ) ) {
+	// reagujemy tylko na sciezce /example , nie na kazdym ?id= w calym WP
+	$path = trim( (string) parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
+	if ( is_admin() || $path !== 'example' || ! isset( $_GET['id'] ) ) {
 		return;
 	}
 
@@ -86,9 +88,6 @@ function lab_sqli_demo_render( $id, $sql, $results, $db_error ) {
 		}
 		echo "</tbody></table>";
 	}
-
-	echo "<hr><p class=\"hint\">Przyklady: <code>?id=1</code> &middot; <code>?id=1' OR '1'='1</code> &middot; "
-		. "<code>?id=0' UNION SELECT user_login, user_pass, user_email FROM wp_users -- -</code></p>";
 
 	echo "</body></html>";
 }
