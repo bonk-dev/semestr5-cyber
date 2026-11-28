@@ -105,6 +105,19 @@ $ sudo docker compose exec crowdsec cscli decisions list
 ╰────┴──────────┴────────────────┴─────────────────────────────┴────────┴─────────┴────┴────────┴────────────┴──────────╯
 ```
 
+### podatny endpoint (wtyczka sqli-demo)
+
+Laboratorium zawiera podatną na SQLi wtyczkę.
+
+Endpoint: `http://adres_maszyny/example?id=<wartosc>`
+
+- `/example?id=1` - normalne wyszukanie wpisu po ID
+- `/example?id=1' OR '1'='1` - atak SQLi: zwraca wszystkie wpisy
+- `/example?id=0' UNION SELECT user_login, user_pass, user_email FROM wp_users -- -` atak SQLi: wyciek loginów i hashy haseł z `wp_users`
+
+Przy włączonym CrowdSec żądanie dostaje `403` (WAF). W **trybie bypass**
+(poniżej) to samo żądanie przechodzi i realnie zwraca dane z bazy.
+
 ## tryb bypass
 
 żeby wyłączyć ochronę crowdsec wystarczy zabic kontener:
