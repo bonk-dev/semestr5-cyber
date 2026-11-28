@@ -20,7 +20,9 @@ function lab_sqli_demo_handle() {
 	}
 
 	global $wpdb;
-	$id = $_GET['id'];
+
+	// wordpress automatycznie escapuje apostrofy, więc trzeba je recznie usunac prez wp_unslash()
+	$id = wp_unslash( $_GET['id'] );
 
 	// specjalnie podatny kod który dołącza id prosto stringa zamiast jako parametr SQL
 	$sql = "SELECT ID, post_title, post_status
