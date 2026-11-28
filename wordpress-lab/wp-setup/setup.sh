@@ -24,4 +24,10 @@ else
   wp plugin delete hello akismet || true
 fi
 
+# celowo podatna wtyczka do demonstracji SQL injection
+echo "[wp-setup] instaluje wtyczke sqli-demo..."
+mkdir -p wp-content/plugins/sqli-demo
+cp /setup/sqli-demo-plugin/sqli-demo.php wp-content/plugins/sqli-demo/sqli-demo.php
+wp plugin activate sqli-demo
+
 echo "[wp-setup] gotowe"
