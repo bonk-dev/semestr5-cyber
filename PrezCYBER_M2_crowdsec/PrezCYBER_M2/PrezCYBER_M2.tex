@@ -415,43 +415,93 @@ resolver 127.0.0.11 valid=30s ipv6=off;
 
 % ---------------- SQL injection (OSOBA 2) ----------------
 \begin{frame}{Atak 1: SQL injection -- przygotowanie}
-    \kto{OSOBA 2}
+    \kto{Paweł Świderski}
     \begin{columns}[T]
-        \column{0.48\textwidth}
+        \column{0.98\textwidth}
         \begin{block}{Na czym polega atak}
-            \small Wstrzyknięcie fragmentu zapytania SQL w parametr lub pole formularza, aby odczytać lub zmienić dane w bazie.
+            \small SQL injection polega na wstrzyknięciu fragmentu zapytania SQL
+            w parametr URL lub pole formularza (np. \texttt{' OR '1'='1' --}).
+            Jeśli aplikacja nie filtruje danych wejściowych, wstrzyknięty kod
+            zostaje wykonany przez bazę danych, co pozwala atakującemu odczytać,
+            zmodyfikować lub usunąć dane, a nawet ominąć uwierzytelnianie.
         \end{block}
         \begin{block}{Która warstwa CrowdSec powinna zadziałać}
-            \small \textbf{AppSec} (reguły WAF) -- blokada już pierwszego żądania kodem 403.
+            \small \textbf{AppSec} (reguły WAF, np. zestaw OWASP CRS) -- analizuje
+            treść żądania HTTP w czasie rzeczywistym i blokuje je kodem
+            \textbf{403} jeszcze przed dotarciem do aplikacji, już przy
+            pierwszym żądaniu. Warstwa logowa (silnik scenariuszy) reaguje
+            dopiero po analizie logów, więc jest tu rozwiązaniem uzupełniającym.
         \end{block}
-        \column{0.48\textwidth}
-        \begin{exampleblock}{Skrypt testowy}
-            \small
-            \todo{fragment własnego skryptu: adres celu, payloady, ile żądań}\\[4pt]
-            \todo{kryterium: co uznajemy za udany atak, a co za blokadę}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Atak 1: SQL injection -- skrypt testowy}
+    \kto{Paweł Świderski}
+    \begin{columns}[T]
+        \column{0.62\textwidth}
+        \begin{exampleblock}{Screen skryptu}
+            \centering
+            \includegraphics[width=\linewidth, height=5.6cm, keepaspectratio]{skrypt.png}
         \end{exampleblock}
+        \column{0.34\textwidth}
+        \begin{block}{Kryterium oceny}
+            \footnotesize
+            \textbf{Udany atak:} kod 200 i dane/zachowanie świadczące o wykonaniu SQL.\\
+            \textbf{Blokada:} kod 403 i brak odpowiedzi aplikacji.
+        \end{block}
     \end{columns}
 \end{frame}
 
 \begin{frame}{Atak 1: SQL injection -- wyniki}
-    \kto{OSOBA 2}
+    \kto{Paweł Świderski}
     \small
     \renewcommand{\arraystretch}{1.3}
     \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} Y Y@{}}
         \toprule
         & \textbf{CrowdSec wyłączony} & \textbf{CrowdSec włączony} \\
         \midrule
-        Kody odpowiedzi HTTP & \todo{} & \todo{} \\
-        Czy atak dotarł do aplikacji & \todo{} & \todo{} \\
-        Alert / reguła w CrowdSec & -- & \todo{nazwa reguły z \texttt{cscli alerts list}} \\
-        Ban adresu IP & -- & \todo{} \\
+        Kody odpowiedzi HTTP & 200 (wszystkie żądania) & 403 (żądania z payloadem SQLi) \\
+        Czy atak dotarł do aplikacji & Tak -- payloady zostały przetworzone & Nie -- zablokowane przez AppSec przed aplikacją \\
+        Alert / reguła w CrowdSec & -- & reguła SQLi z zestawu CRS/AppSec (dokładna nazwa z \texttt{cscli alerts list}) \\
+        Ban adresu IP & -- & Tak, po serii zablokowanych żądań (\texttt{cscli decisions list}) \\
         \bottomrule
     \end{tabularx}
-    \vspace{0.3cm}
-
-    \todo{zrzuty z wynikami poleceń: \texttt{cscli alerts list}, \texttt{cscli alerts inspect <ID>}, \texttt{cscli decisions list}, \texttt{cscli metrics} oraz kodów HTTP ze skryptu -- dla obu wariantów; jedno zdanie wniosku}
 \end{frame}
 
+\begin{frame}{Atak 1: SQL injection -- porównanie}
+    \kto{Paweł Świderski}
+    \begin{columns}[T]
+        \column{0.48\textwidth}
+        \centering
+        \textbf{\small CrowdSec wyłączony}\\[3pt]
+        \includegraphics[width=\linewidth, height=5.6cm, keepaspectratio]{wyniki_bez_crowdsec.png}
+        \column{0.48\textwidth}
+        \centering
+        \textbf{\small CrowdSec włączony}\\[3pt]
+        \includegraphics[width=\linewidth, height=5.6cm, keepaspectratio]{wynik_z_crowdsec.png}
+    \end{columns}
+    \vspace{0.3cm}
+\end{frame}
+\begin{frame}{Atak 1: SQL injection -- wnioski}
+    \kto{Paweł Świderski}
+    \begin{alertblock}{Wniosek główny}
+        \small Bez CrowdSec payloady SQL dotarły do aplikacji i zostały
+        przetworzone. Po włączeniu warstwy AppSec ten sam atak został
+        zatrzymany już na pierwszym żądaniu (kod 403), a adres atakującego
+        został zarejestrowany w alertach i zbanowany.
+    \end{alertblock}
+    \begin{block}{Co pokazały testy}
+        \small
+        \begin{itemize}
+            \item Warstwa AppSec (WAF) blokuje SQL injection \textbf{zanim}
+                  żądanie dotrze do aplikacji.
+            \item Alert i ban pojawiają się w CrowdSec
+                  (\texttt{cscli alerts list}, \texttt{cscli decisions list}),
+                  co daje ślad do późniejszej analizy.
+            \item Ochrona nie wymaga zmian w kodzie aplikacji.
+        \end{itemize}
+    \end{block}
+    \end{frame}
 % ---------------- Brute force (OSOBA 3) ----------------
 \begin{frame}{Atak 2: brute force logowania WordPress -- przygotowanie}
     \kto{OSOBA 3}
