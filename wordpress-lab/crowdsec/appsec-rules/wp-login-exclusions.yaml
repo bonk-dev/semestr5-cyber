@@ -1,0 +1,4 @@
+name: lab/wp-login-exclusions
+description: "Wykluczenie 931100 (RFI: URL z adresem IP) dla redirect_to na wp-login.php"
+seclang_rules:
+  - SecRule REQUEST_FILENAME "@rx /wp-(?:login|admin/admin-ajax)\.php$" "id:9990100,phase:1,pass,nolog,t:none,ctl:ruleRemoveTargetById=931100;ARGS:redirect_to"

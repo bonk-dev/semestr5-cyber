@@ -94,6 +94,8 @@ services:
     volumes:
       - ./crowdsec/acquis.yaml:/etc/crowdsec/acquis.yaml
       - ./crowdsec/acquis.d:/etc/crowdsec/acquis.d
+      - ./crowdsec/appsec-rules/wp-login-exclusions.yaml:/etc/crowdsec/appsec-rules/wp-login-exclusions.yaml:ro
+      - ./crowdsec/appsec-configs/wp-exclusions.yaml:/etc/crowdsec/appsec-configs/wp-exclusions.yaml:ro
       - ./nginx/logs:/var/log/nginx
       - crowdsec-db:/var/lib/crowdsec/data/
       - crowdsec-cfg:/etc/crowdsec/
