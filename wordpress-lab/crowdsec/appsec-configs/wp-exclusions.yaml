@@ -1,0 +1,4 @@
+name: lab/wp-exclusions
+default_remediation: ban
+inband_rules:
+  - lab/wp-login-exclusions
