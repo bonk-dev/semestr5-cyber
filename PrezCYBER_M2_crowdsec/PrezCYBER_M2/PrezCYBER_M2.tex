@@ -81,7 +81,7 @@
 
 \title[CrowdSec -- ochrona WordPressa]{Ochrona aplikacji webowej przed atakami HTTP\\z użyciem CrowdSec (IPS + WAF AppSec)}
 \subtitle{Cyberbezpieczeństwo -- Moduł 2: Ochrona}
-\author[D. Pągowski, OSOBA 2, OSOBA 3]{Dawid Pągowski \and OSOBA 2 \and OSOBA 3}
+\author[Dawid Pągowski, Paweł Świderski, Bartłomiej Łokaj]{Dawid Pągowski \and Paweł Świderski \and Bartłomiej Łokaj}
 \institute[PŚ]{Wydział Matematyki Stosowanej\\Politechnika Śląska}
 \date{\today}
 
@@ -140,7 +140,7 @@
             \end{itemize}
         \end{block}
         \column{0.32\textwidth}
-        \begin{block}{OSOBA 2}
+        \begin{block}{Paweł Świderski}
             \small
             \begin{itemize}
                 \item \textbf{atak: SQL injection} -- własny skrypt,
@@ -148,7 +148,7 @@
             \end{itemize}
         \end{block}
         \column{0.32\textwidth}
-        \begin{block}{OSOBA 3}
+        \begin{block}{Bartłomiej Łokaj}
             \small
             \begin{itemize}
                 \item \textbf{atak: brute force logowania WordPress} -- własny skrypt,
@@ -413,7 +413,7 @@ resolver 127.0.0.11 valid=30s ipv6=off;
 \end{frame}
 
 
-% ---------------- SQL injection (OSOBA 2) ----------------
+% ---------------- SQL injection (Paweł Świderski) ----------------
 \begin{frame}{Atak 1: SQL injection -- przygotowanie}
     \kto{Paweł Świderski}
     \begin{columns}[T]
@@ -502,97 +502,302 @@ resolver 127.0.0.11 valid=30s ipv6=off;
         \end{itemize}
     \end{block}
     \end{frame}
-% ---------------- Brute force (OSOBA 3) ----------------
+
+% ---------------- Brute force (Bartłomiej Łokaj) ----------------
 \begin{frame}{Atak 2: brute force logowania WordPress -- przygotowanie}
-    \kto{OSOBA 3}
+    \kto{Bartłomiej Łokaj}
     \begin{columns}[T]
         \column{0.48\textwidth}
         \begin{block}{Na czym polega atak}
-            \small Wielokrotne próby logowania do \texttt{wp-login.php} z różnymi hasłami, aż do trafienia poprawnego.
+            \footnotesize
+            Brute force polega na wielokrotnym wysyłaniu prób logowania z różnymi hasłami do \texttt{wp-login.php}. Celem jest uzyskanie nieautoryzowanego dostępu do konta WordPress.
         \end{block}
-        \begin{block}{Która warstwa CrowdSec powinna zadziałać}
-            \small \textbf{Scenariusz z logów} (\texttt{crowdsecurity/http-bf-wordpress\_bf}) -- ban IP po serii nieudanych prób.
+        \begin{block}{Mechanizm ochrony}
+            \footnotesize
+            Scenariusz \texttt{crowdsecurity/http-bf-wordpress\_bf} analizuje logi nginx, rozpoznaje nieudane próby logowania i grupuje zdarzenia według adresu IP. Po przekroczeniu skonfigurowanego progu generuje alert oraz decyzję blokującą.
         \end{block}
         \column{0.48\textwidth}
-        \begin{exampleblock}{Skrypt testowy}
-            \small
-            \todo{fragment własnego skryptu: login, lista haseł, odstęp między próbami}\\[4pt]
-            \todo{kryterium: po ilu próbach następuje ban}
+        \begin{exampleblock}{Warstwy ochrony}
+            \footnotesize
+            \begin{itemize}
+                \item Parsery -- rozpoznawanie zdarzeń w logach.
+                \item Scenariusz -- analiza powtarzalnych prób.
+                \item LAPI -- rejestrowanie i udostępnianie decyzji.
+                \item Bouncer nginx -- egzekwowanie bana i blokowanie żądań.
+            \end{itemize}
         \end{exampleblock}
+        \begin{alertblock}{Kryterium oceny}
+            \footnotesize
+            Porównanie odpowiedzi HTTP, alertów i decyzji blokujących w wariancie z aktywnym i nieaktywnym CrowdSec.
+        \end{alertblock}
     \end{columns}
 \end{frame}
 
-\begin{frame}{Atak 2: brute force logowania WordPress -- wyniki}
-    \kto{OSOBA 3}
+\begin{frame}{Atak 2: brute force logowania WordPress -- skrypt testowy}
+    \kto{Bartłomiej Łokaj}
+    \begin{columns}[T]
+        \column{0.62\textwidth}
+        \begin{exampleblock}{Screen skryptu}
+            \centering
+            \includegraphics[width=\linewidth,height=5.3cm,keepaspectratio]{skrypt-bruteforce.png}
+        \end{exampleblock}
+        \column{0.34\textwidth}
+        \begin{block}{Kryterium oceny}
+            \footnotesize
+            \textbf{Wariant bez ochrony:} odpowiedzi HTTP 200.
+
+            \vspace{0.15cm}
+            \textbf{Wariant z ochroną:} odpowiedź HTTP 403 od 29. żądania.
+
+            \vspace{0.15cm}
+            \textbf{Weryfikacja:} alerty, decyzje i logi CrowdSec.
+        \end{block}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Atak 2: brute force -- wyniki}
+    \kto{Bartłomiej Łokaj}
     \small
     \renewcommand{\arraystretch}{1.3}
-    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} Y Y@{}}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm} Y Y@{}}
         \toprule
         & \textbf{CrowdSec wyłączony} & \textbf{CrowdSec włączony} \\
         \midrule
-        Liczba wykonanych prób & \todo{} & \todo{} \\
-        Próba, po której nastąpił ban & -- & \todo{} \\
-        Czas do bana & -- & \todo{} \\
-        Alert w CrowdSec & -- & \todo{nazwa scenariusza} \\
-        Wolne próby (np. co 30 s) & -- & \todo{czy wykryto?} \\
+        Odpowiedzi HTTP & 200 przez cały test & 200 do 28. żądania, od 29. -- 403 \\
+        Blokowanie prób & Brak blokady & Blokowanie kolejnych żądań \\
+        Alerty & Brak & 2 alerty dla IP \texttt{10.11.4.254} \\
+        Scenariusze & -- & WordPress BF oraz generic 403 BF \\
+        Decyzja & -- & Decyzja ban potwierdzona w LAPI \\
+        Zdarzenia decyzji & -- & 6 zdarzeń \\
         \bottomrule
     \end{tabularx}
-    \vspace{0.3cm}
+    \vspace{0.15cm}
+    \begin{alertblock}{Wynik eksperymentu}
+        \footnotesize
+        Bez CrowdSec wszystkie żądania otrzymywały HTTP 200. Po aktywacji ochrony od 29. żądania bouncer zwracał HTTP 403, blokując dalszą obsługę żądań przez aplikację.
+    \end{alertblock}
+\end{frame}
 
-    \todo{zrzuty z wynikami poleceń: \texttt{cscli alerts list}, \texttt{cscli alerts inspect <ID>}, \texttt{cscli decisions list}, \texttt{cscli metrics} oraz kodów HTTP ze skryptu -- dla obu wariantów; jedno zdanie wniosku}
+\begin{frame}{Atak 2: brute force -- CrowdSec aktywny}
+    \kto{Bartłomiej Łokaj}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=5.7cm,keepaspectratio]{atak-crowdsec-aktywny.png}
+\end{frame}
+
+\begin{frame}{Atak 2: brute force -- CrowdSec nieaktywny}
+    \kto{Bartłomiej Łokaj}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=5.7cm,keepaspectratio]{atak-crowdsec-nieaktywny.png}
+\end{frame}
+
+\begin{frame}{Atak 2: brute force -- alerty i decyzje CrowdSec}
+    \kto{Bartłomiej Łokaj}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=5.7cm,keepaspectratio]{logi-crowdsec.png}
+\end{frame}
+
+\begin{frame}{Atak 2: brute force -- wyłączenie CrowdSec}
+    \kto{Bartłomiej Łokaj}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=5.7cm,keepaspectratio]{wylaczenie-crowdsec.png}
+\end{frame}
+
+\begin{frame}{Atak 2: brute force -- analiza logów CrowdSec}
+    \kto{Bartłomiej Łokaj}
+    \begin{block}{Wygenerowane alerty}
+        \footnotesize
+        \begin{itemize}
+            \item ID 1: \texttt{crowdsecurity/http-bf-wordpress\_bf} -- wykrycie prób brute force na panelu WordPress.
+            \item ID 2: \texttt{LePresidente/http-generic-403-bf} -- wykrycie powtarzających się odpowiedzi HTTP 403.
+            \item Adres źródłowy obu alertów: \texttt{10.11.4.254}.
+            \item Oba alerty zawierają decyzję typu \texttt{ban:1}.
+        \end{itemize}
+    \end{block}
+    \begin{block}{Decyzja blokująca}
+        \footnotesize
+        W \texttt{cscli decisions list} zarejestrowano decyzję o ID 2, powiązaną z 6 zdarzeniami. W chwili wykonania zrzutu do jej wygaśnięcia pozostawało nieco mniej niż 4 godziny.
+    \end{block}
+    \begin{exampleblock}{Interpretacja}
+        \footnotesize
+        Pierwszy scenariusz wykrył próby brute force, natomiast drugi zarejestrował dodatkowo powtarzające się odpowiedzi 403. Oba alerty dotyczą tego samego adresu IP, a nie dwóch niezależnych atakujących.
+    \end{exampleblock}
+\end{frame}
+
+\begin{frame}{Atak 2: brute force -- wnioski}
+    \kto{Bartłomiej Łokaj}
+    \begin{block}{Interpretacja wyników}
+        \footnotesize
+        Eksperyment wykazał wyraźną różnicę między wariantami. Bez CrowdSec wszystkie żądania otrzymywały HTTP 200. Po aktywacji ochrony od 29. żądania pojawiały się odpowiedzi HTTP 403. CrowdSec wykrył aktywność za pomocą dwóch scenariuszy i zarejestrował decyzję blokującą adres źródłowy.
+    \end{block}
+    \begin{alertblock}{Najważniejsze wnioski}
+        \footnotesize
+        \begin{itemize}
+            \item Scenariusz WordPress umożliwia wykrywanie powtarzalnych prób logowania na podstawie logów.
+            \item Drugi scenariusz wykrył dodatkowo serię odpowiedzi HTTP 403.
+            \item Decyzja LAPI jest skuteczna w praktyce, gdy zostaje odebrana i egzekwowana przez bouncer.
+            \item Odpowiedzi HTTP 403 od 29. żądania potwierdzają blokowanie kolejnych żądań w badanym teście.
+        \end{itemize}
+    \end{alertblock}
+\end{frame}
+
+\begin{frame}{Atak 2: brute force -- ograniczenia i ocena}
+    \kto{Bartłomiej Łokaj}
+    \begin{block}{Ograniczenia eksperymentu}
+        \footnotesize
+        \begin{itemize}
+            \item Test przeprowadzono z jednego adresu IP, dlatego nie potwierdza skuteczności ochrony przed atakami rozproszonymi.
+            \item Nie badano wolnych prób logowania rozłożonych w długim czasie.
+            \item HTTP 200 nie oznacza poprawnego zalogowania -- potwierdza jedynie otrzymanie odpowiedzi o takim statusie.
+            \item Wynik dotyczy konkretnej konfiguracji scenariuszy, parserów i bouncera.
+        \end{itemize}
+    \end{block}
+    \begin{exampleblock}{Ocena skuteczności}
+        \footnotesize
+        Test potwierdził skuteczność CrowdSec w wykrywaniu badanego brute force i blokowaniu kolejnych żądań. Nie oznacza to jednak całkowitej ochrony przed przejęciem konta. W praktycznym wdrożeniu należy dodatkowo stosować MFA, silne hasła, aktualizacje i ograniczanie częstotliwości logowania.
+    \end{exampleblock}
 \end{frame}
 
 % =====================================================================
 \section{Wnioski}
 % =====================================================================
 
+
 \begin{frame}{Wnioski zespołu}
-    \kto{OSOBA 3}
+    \kto{Bartłomiej Łokaj}
+    \footnotesize
     \begin{columns}[T]
-        \column{0.5\textwidth}
-        \begin{block}{Ocena}
-            \small
+        \column{0.48\textwidth}
+        \begin{block}{Ocena rozwiązania}
             \begin{itemize}
-                \item CrowdSec ogranicza rekonesans, brute force i znane exploity HTTP,
-                \item AppSec i scenariusze uzupełniają się: pojedyncze żądanie vs seria zdarzeń,
-                \item jeden pozytywny test nie oznacza pełnej ochrony -- skuteczność zależy od konfiguracji i progów,
-                \item \todo{potwierdzić wynikami testów}
+                \item CrowdSec łączy analizę logów z inspekcją HTTP przez AppSec.
+                \item AppSec blokuje podejrzane żądania, a scenariusze wykrywają powtarzalne ataki.
+                \item Test SQL injection potwierdził działanie AppSec.
+                \item Test brute force potwierdził wykrywanie i blokowanie kolejnych prób logowania.
             \end{itemize}
         \end{block}
-        \column{0.46\textwidth}
-        \begin{exampleblock}{Rekomendacje przed wdrożeniem}
-            \small
+        \column{0.48\textwidth}
+        \begin{exampleblock}{Rekomendacje}
             \begin{itemize}
-                \item monitoring samego CrowdSec (status LAPI, błędy bouncera),
-                \item świadoma decyzja fail-open / fail-close,
-                \item eskalacja czasu bana dla recydywistów (profile),
-                \item whitelista tylko dla adresów administratora,
-                \item obrona warstwowa: aktualizacje WP, MFA dla panelu, rate limiting w nginx, kopie zapasowe.
+                \item MFA i silne, unikalne hasła.
+                \item Ograniczanie częstotliwości logowania.
+                \item Aktualizacje WordPressa i wtyczek.
+                \item Monitoring alertów i bouncera.
+                \item Regularne kopie zapasowe.
+                \item Testowanie konfiguracji i fałszywych alarmów.
             \end{itemize}
         \end{exampleblock}
     \end{columns}
+    \vspace{0.1cm}
+    \begin{alertblock}{Wniosek końcowy}
+        \footnotesize
+        CrowdSec skutecznie ograniczył badane ataki, ale nie zapewnia pełnej ochrony aplikacji. Powinien stanowić element obrony warstwowej, uzupełniającej aktualizacje i bezpieczne uwierzytelnianie.
+    \end{alertblock}
 \end{frame}
+
 
 % =====================================================================
 \section{Źródła}
 % =====================================================================
 
-\begin{frame}{Bibliografia}
-    \kto{OSOBA 3}
+\begin{frame}{Bibliografia -- CrowdSec}
+    \kto{Bartłomiej Łokaj}
     \scriptsize
     \begin{thebibliography}{99}
-        \bibitem{csdocs} CrowdSec, \emph{Documentation}, \url{https://docs.crowdsec.net/}.
-        \bibitem{csappsec} CrowdSec, \emph{AppSec Component}, \url{https://docs.crowdsec.net/docs/appsec/intro}.
-        \bibitem{csbouncer} CrowdSec, \emph{cs-nginx-bouncer}, \url{https://github.com/crowdsecurity/cs-nginx-bouncer}.
-        \bibitem{f2b} fail2ban, \url{https://github.com/fail2ban/fail2ban}.
-        \bibitem{modsec} OWASP, \emph{ModSecurity}, \url{https://github.com/owasp-modsecurity/ModSecurity}.
-        \bibitem{crs} OWASP, \emph{Core Rule Set}, \url{https://coreruleset.org/}.
-        \bibitem{coraza} OWASP, \emph{Coraza WAF}, \url{https://coraza.io/}.
-        \bibitem{ngx} nginx, \emph{Module ngx\_http\_core\_module -- resolver}, \url{https://nginx.org/en/docs/http/ngx_http_core_module.html\#resolver}.
-        \bibitem{nist} NIST, \emph{Cybersecurity Framework 2.0}, \url{https://www.nist.gov/cyberframework}.
-        \bibitem{owasp} OWASP, \emph{Logging Cheat Sheet}, \url{https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html}.
+        \bibitem{csdocs}
+        CrowdSec, \emph{Documentation},
+        \url{https://docs.crowdsec.net/}.
+
+        \bibitem{csappsec}
+        CrowdSec, \emph{AppSec Component},
+        \url{https://docs.crowdsec.net/docs/appsec/intro}.
+
+        \bibitem{csbouncer}
+        CrowdSec, \emph{NGINX Bouncer},
+        \url{https://docs.crowdsec.net/docs/bouncers/nginx/}.
+
+        \bibitem{cswordpress}
+        CrowdSec, \emph{WordPress Bruteforce Detection Scenario},
+        \url{https://app.crowdsec.net/hub/author/crowdsecurity/scenarios/http-bf-wordpress_bf}.
+
+        \bibitem{cscollection}
+        CrowdSec, \emph{WordPress Collection},
+        \url{https://app.crowdsec.net/hub/author/crowdsecurity/collections/wordpress}.
+
+        \bibitem{cscenarios}
+        CrowdSec, \emph{Scenarios: Introduction},
+        \url{https://docs.crowdsec.net/docs/log_processor/scenarios/intro/}.
+
+        \bibitem{csmetrics}
+        CrowdSec, \emph{Metrics},
+        \url{https://docs.crowdsec.net/u/getting_started/post_installation/metrics/}.
+
+        \bibitem{cs403}
+        CrowdSec Hub, \emph{HTTP Generic 403 Brute Force Scenario},
+        \url{https://app.crowdsec.net/hub/author/LePresidente/scenarios/http-generic-403-bf}.
     \end{thebibliography}
 \end{frame}
+
+\begin{frame}{Bibliografia -- bezpieczeństwo aplikacji}
+    \kto{Bartłomiej Łokaj}
+    \scriptsize
+    \begin{thebibliography}{99}
+        \bibitem{wpbrute}
+        WordPress Developer Resources, \emph{Brute Force Attacks},
+        \url{https://developer.wordpress.org/advanced-administration/security/brute-force/}.
+
+        \bibitem{wphardening}
+        WordPress Developer Resources, \emph{Hardening WordPress},
+        \url{https://developer.wordpress.org/advanced-administration/security/hardening/}.
+
+        \bibitem{owaspauth}
+        OWASP, \emph{Authentication Cheat Sheet},
+        \url{https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html}.
+
+        \bibitem{owaspmfa}
+        OWASP, \emph{Multifactor Authentication Cheat Sheet},
+        \url{https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html}.
+
+        \bibitem{owasplog}
+        OWASP, \emph{Logging Cheat Sheet},
+        \url{https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html}.
+
+        \bibitem{mitre}
+        MITRE ATT\&CK, \emph{T1110 -- Brute Force},
+        \url{https://attack.mitre.org/techniques/T1110/}.
+
+        \bibitem{nist}
+        NIST, \emph{Cybersecurity Framework 2.0},
+        \url{https://www.nist.gov/cyberframework}.
+    \end{thebibliography}
+\end{frame}
+
+\begin{frame}{Bibliografia -- narzędzia i konfiguracja}
+    \kto{Dawid Pągowski}
+    \scriptsize
+    \begin{thebibliography}{99}
+        \bibitem{f2b}
+        fail2ban,
+        \url{https://github.com/fail2ban/fail2ban}.
+
+        \bibitem{modsec}
+        OWASP, \emph{ModSecurity},
+        \url{https://github.com/owasp-modsecurity/ModSecurity}.
+
+        \bibitem{crs}
+        OWASP, \emph{Core Rule Set},
+        \url{https://coreruleset.org/}.
+
+        \bibitem{coraza}
+        OWASP, \emph{Coraza WAF},
+        \url{https://coraza.io/}.
+
+        \bibitem{ngx}
+        nginx, \emph{Module ngx\_http\_core\_module -- resolver},
+        \url{https://nginx.org/en/docs/http/ngx_http_core_module.html\#resolver}.
+    \end{thebibliography}
+\end{frame}
+
+
 
 \begin{frame}[plain]
     \centering
