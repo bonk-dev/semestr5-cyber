@@ -596,23 +596,22 @@ Po przebudowie obrazu testy powtórzono. Polecenie
 \todobox{zadanie A, red team (kontrolowane źródło ruchu)}{%
 Przygotować powtarzalny skrypt \texttt{attack.sh} uruchamiany w kontenerze \texttt{attacker}
 (np. przez dodatkowy wolumen tylko do odczytu w serwisie \texttt{attacker}) i opisać tu każdy scenariusz według schematu:
-\textbf{cel $\rightarrow$ komenda $\rightarrow$ technika MITRE ATT\&CK $\rightarrow$ oczekiwane
-zdarzenie w logu}. Wymagane scenariusze:
+\textbf{cel $\rightarrow$ komenda $\rightarrow$ technika MITRE ATT\&CK $\rightarrow$ wynik po stronie
+atakującego} (co zwróciło narzędzie). Logi honeypotów i ich analiza należą do zadania B.
+Wymagane scenariusze:
 \begin{enumerate}
-  \item Rekonesans \texttt{nmap -sT} oraz \texttt{nmap -sS}; porównać, co każdy z nich
-        zostawia w logach Cowrie i OpenCanary (połączenie pełne vs półotwarte)
+  \item Rekonesans: skan połączeniowy \texttt{nmap -sT} i półotwarty \texttt{nmap -sS}
         (T1046~\cite{mitre_t1046}).
   \item Brute force SSH narzędziem \texttt{hydra} (T1110.001~\cite{mitre_t1110_001}).
   \item Sesja po \enquote{włamaniu}: komendy rozpoznawcze, próba \texttt{wget},
         upload pliku przez \texttt{scp} (T1059~\cite{mitre_t1059}, T1105~\cite{mitre_t1105},
         T1021~\cite{mitre_t1021}).
   \item Próby logowania do FTP, HTTP, MSSQL i RDP (T1110, T1021).
-  \item Rozpoznanie honeypota (fingerprinting): sygnatury nmapa, niespójności
-        systemu (zob. rozdz.~\ref{sec:ograniczenia}).
+  \item Rozpoznanie honeypota (fingerprinting): co atakujący może ustalić o celu
+        (sygnatury nmapa, niespójności systemu, zob. rozdz.~\ref{sec:ograniczenia}).
 \end{enumerate}
-Do wstawienia: listing \texttt{attack.sh}, tabela scenariuszy (cel, komenda, technika,
-oczekiwany \texttt{eventid}/\texttt{logtype}), zrzuty ekranu z wykonania, wnioski z porównania
-\texttt{-sT}/\texttt{-sS}.}
+Do wstawienia: listing \texttt{attack.sh}, tabela scenariuszy (cel, komenda, technika, wynik),
+zrzuty ekranu z wykonania.}
 
 % ---------------------------------------------------------------------
 \subsection{Analiza zdarzeń (zadanie B)}\label{sec:zadB}
@@ -628,6 +627,8 @@ Napisać skrypt w Pythonie (\texttt{pandas}, \texttt{matplotlib}) parsujący
   \item wpisane komendy (\texttt{cowrie.command.input}),
   \item oś czasu ataku (wykres zdarzeń w czasie, z podziałem na usługi),
   \item przechwycone pliki z ich SHA-256 (\texttt{cowrie.session.file\_upload}),
+  \item porównanie, co w logach Cowrie i OpenCanary zostawia skan \texttt{nmap -sT},
+        a co \texttt{nmap -sS} (połączenie pełne vs półotwarte),
   \item mapowanie zdarzeń na techniki MITRE ATT\&CK,
   \item tabelę \textbf{scenariusz $\rightarrow$ wykryty? $\rightarrow$ identyfikator zdarzenia}
         dla wszystkich scenariuszy z zadania A,
@@ -710,10 +711,11 @@ w sesji Cowrie kończy się symulowanym błędem DNS.
 
 \todobox{OSOBA 2 / OSOBA 3: wnioski z zadań A i B}{%
 \begin{itemize}
-  \item Zadanie A: wnioski z porównania \texttt{nmap -sT} i \texttt{-sS} (co widzi honeypot),
-        skuteczność fingerprintingu, czy wszystkie scenariusze dały zdarzenia (K1).
+  \item Zadanie A: skuteczność ataków i fingerprintingu (co udało się ustalić o celu,
+        czy honeypot dał się rozpoznać).
   \item Zadanie B: najważniejsze obserwacje z analizy (rozkład zdarzeń, ranking haseł, oś czasu),
-        ocena K4, ewentualne luki w wykrywaniu (scenariusz bez zdarzenia).
+        widoczność \texttt{-sT} i \texttt{-sS} w logach, czy wszystkie scenariusze z zadania A
+        dały zdarzenia (K1), ocena K4, ewentualne luki w wykrywaniu.
 \end{itemize}}
 
 \newpage
