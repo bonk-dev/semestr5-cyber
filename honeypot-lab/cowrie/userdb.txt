@@ -1,0 +1,4 @@
+# Format: login:x:haslo   (! = odrzuc, * = dowolne haslo)
+# Tylko jedno konto "wpuszcza" - brute force z hydra ma sens i da sie go policzyc.
+root:x:!*
+admin:x:Backup2024!

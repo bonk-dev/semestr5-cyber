@@ -1,0 +1,74 @@
+name: honeypot-lab
+
+networks:
+  labnet:
+    # internal: brak bramy do internetu; gateway_mode isolated: most nie dostaje
+    # adresu na hoscie, wiec kontenery nie dosiegna tez uslug samego hosta.
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: 10.66.0.0/24
+
+services:
+  # Honeypot SSH/Telnet udajacy serwer Linux
+  cowrie:
+    image: docker.io/cowrie/cowrie:latest
+    container_name: hp-cowrie
+    hostname: srv-backup01
+    networks:
+      labnet:
+        ipv4_address: 10.66.0.10
+    # Cowrie pisze do ./logs jako uzytkownik hosta (domyslnie 1000:1000), wiec nie trzeba chown.
+    # Inny UID/GID: LAB_UID=$(id -u) LAB_GID=$(id -g) docker compose up -d
+    user: "${LAB_UID:-1000}:${LAB_GID:-1000}"
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    environment:
+      COWRIE_HONEYPOT_HOSTNAME: srv-backup01
+      COWRIE_SSH_LISTEN_ENDPOINTS: "tcp:22:interface=0.0.0.0"
+      COWRIE_SSH_VERSION: "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5"
+      COWRIE_TELNET_ENABLED: "yes"
+      COWRIE_TELNET_LISTEN_ENDPOINTS: "tcp:23:interface=0.0.0.0"
+    volumes:
+      - ./cowrie/userdb.txt:/cowrie/cowrie-git/etc/userdb.txt:ro,Z
+      - ./logs/cowrie/log:/cowrie/cowrie-git/var/log/cowrie:Z
+      - ./logs/cowrie/lib:/cowrie/cowrie-git/var/lib/cowrie:Z
+    restart: unless-stopped
+
+  # Honeypot Windows-owy: RDP, MSSQL, FTP, panel HTTP
+  opencanary:
+    build:
+      context: ./opencanary
+      dockerfile: Containerfile
+    image: localhost/hp-opencanary:latest
+    container_name: hp-opencanary
+    hostname: WS-KSIEG-01
+    networks:
+      labnet:
+        ipv4_address: 10.66.0.20
+    volumes:
+      - ./opencanary/opencanary.conf:/etc/opencanaryd/opencanary.conf:ro,Z
+      - ./logs/opencanary:/var/log/opencanary:Z
+    restart: unless-stopped
+
+  # Atakujący
+  attacker:
+    build:
+      context: ./attacker
+      dockerfile: Containerfile
+    image: localhost/hp-attacker:latest
+    container_name: hp-attacker
+    hostname: attacker
+    networks:
+      labnet:
+        ipv4_address: 10.66.0.100
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    volumes:
+      - ./attacker/wordlists:/wordlists:ro,Z
+    command: ["sleep", "infinity"]
+    stdin_open: true
+    tty: true

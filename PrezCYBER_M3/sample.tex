@@ -1,0 +1,165 @@
+\documentclass[aspectratio=169,xcolor=dvipsnames]{beamer}
+\usetheme{Simple}
+%\usepackage[T1]{fontenc}
+%\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{CyberGreen}{HTML}{15803D}
+\definecolor{CyberForest}{HTML}{166534}
+\definecolor{CyberPale}{HTML}{EAF7EE}
+\definecolor{CyberText}{HTML}{292525}
+
+% Spójna kolorystyka zielona
+\setbeamercolor{normal text}{fg=CyberText,bg=white}
+\setbeamercolor{structure}{fg=CyberGreen}
+\setbeamercolor{title}{fg=white}
+\setbeamercolor{subtitle}{fg=white}
+\setbeamercolor{frametitle}{fg=CyberForest,bg=white}
+\setbeamercolor{section in toc}{fg=CyberForest}
+\setbeamercolor{item}{fg=CyberGreen}
+\setbeamercolor{subitem}{fg=CyberGreen}
+\setbeamercolor{enumerate item}{fg=CyberGreen}
+\setbeamercolor{alerted text}{fg=CyberGreen}
+\setbeamercolor{block title}{fg=white,bg=CyberForest}
+\setbeamercolor{block body}{fg=CyberText,bg=CyberPale}
+\setbeamercolor{block title alerted}{fg=white,bg=CyberGreen}
+\setbeamercolor{block body alerted}{fg=CyberText,bg=CyberPale}
+\setbeamercolor{block title example}{fg=white,bg=CyberForest}
+\setbeamercolor{block body example}{fg=CyberText,bg=CyberPale}
+\setbeamercolor{palette primary}{fg=white,bg=CyberGreen}
+\setbeamercolor{palette secondary}{fg=white,bg=CyberForest}
+\setbeamercolor{palette tertiary}{fg=white,bg=CyberForest}
+\setbeamercolor{footline}{fg=CyberForest,bg=white}
+\setbeamercolor{navigation symbols}{fg=CyberGreen}
+\hypersetup{colorlinks=true,urlcolor=CyberGreen,linkcolor=CyberForest,citecolor=CyberGreen}
+
+\title[Honeypot w laboratorium]{Budowa honeypota w odizolowanym laboratorium}
+\subtitle{Cyberbezpieczeństwo -- Moduł 3: Projekt zespołowy}
+\author[Dawid Pągowski, OSOBA 2, OSOBA 3]{Dawid Pągowski \and OSOBA 2 \and OSOBA 3}
+\institute[PŚ]{Wydział Matematyki Stosowanej\\Politechnika Śląska}
+\date{\today}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Plan prezentacji}
+    \tableofcontents
+\end{frame}
+
+\section{Wprowadzenie}
+\begin{frame}{Cel i zakres projektu}
+    \begin{itemize}
+        \item Temat 6.1: honeypot w odizolowanym laboratorium.
+        \item Cel: działający honeypot i zdarzenia zebrane z kontrolowanego źródła ruchu.
+        \item Ocena: czy każdy atak zostawia ślad w logach.
+        \item Zespół: Dawid Pągowski (środowisko), OSOBA 2 i OSOBA 3 (zadania A/B).
+    \end{itemize}
+\end{frame}
+
+\section{Założenia i projekt rozwiązania}
+\begin{frame}{Założenia projektowe}
+    \begin{block}{Problem i cel}
+        Rejestrować rekonesans, zgadywanie haseł i działania po włamaniu.
+    \end{block}
+    \begin{alertblock}{Wymagania i ograniczenia}
+        Sieć bez internetu, ruch tylko z kontenera atakującego, fikcyjne dane, brak SMB.
+    \end{alertblock}
+    \begin{exampleblock}{Kryteria sukcesu}
+        Każdy atak = zdarzenie w logu; 48 prób hydry = 48 wpisów; brak łączności wychodzącej.
+    \end{exampleblock}
+\end{frame}
+
+\begin{frame}{Architektura i podział prac}
+    \begin{columns}[T]
+        \column{0.48\textwidth}
+        \textbf{Architektura}
+        \begin{enumerate}
+            \item Cowrie („Linux”), OpenCanary („Windows”), atakujący.
+            \item nmap, hydra, ssh, lftp, tsql, curl.
+            \item Docker Compose, sieć \texttt{labnet} (\texttt{internal}, \texttt{isolated}).
+        \end{enumerate}
+        \column{0.48\textwidth}
+        \textbf{Organizacja zespołu}
+        \begin{itemize}
+            \item Dawid: środowisko; OSOBA 2/3: ataki (A) i analiza (B).
+            \item Środowisko $\rightarrow$ scenariusze $\rightarrow$ analiza.
+            \item Testy na wspólnym \texttt{compose.yaml}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\section{Realizacja projektu}
+\begin{frame}{Przebieg realizacji}
+    \begin{enumerate}
+        \item Trzy kontenery w sieci bez wyjścia na zewnątrz.
+        \item Konfiguracja banerów, kont i usług honeypotów.
+        \item Poprawki OpenCanary 0.9.10: HTTP 500, brak hasła MSSQL.
+        \item Testy: nmap, hydra, sesja SSH, FTP, MSSQL, RDP, HTTP.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Demonstracja rozwiązania}
+    \begin{block}{Pokaz praktyczny}
+        \texttt{docker compose up -d --build}, ataki z \texttt{hp-attacker}, \texttt{tail -f} logów.
+    \end{block}
+    \begin{itemize}
+        \item Hydra znajduje \texttt{admin/Backup2024!}, Cowrie zapisuje każdą próbę.
+        \item Komendy po włamaniu trafiają do logu i nagrania TTY.
+        \item Zrzuty ekranu: [DO UZUPEŁNIENIA]
+    \end{itemize}
+    % \includegraphics[width=0.75\linewidth]{demonstrator.png}
+\end{frame}
+
+\section{Wyniki i ocena}
+\begin{frame}{Wyniki testów}
+    \begin{table}
+        \centering
+        \small
+        \begin{tabular}{lll}
+            \toprule
+            \textbf{Kryterium} & \textbf{Wynik} & \textbf{Ocena} \\
+            \midrule
+            Funkcja podstawowa & każdy test dał zdarzenie & spełnione \\
+            Scenariusz testowy & hydra: 48 prób = 48 wpisów & spełnione \\
+            Izolacja & \texttt{curl}: Could not resolve host & spełnione \\
+            Ograniczenia & Telnet rozpoznany przez nmap & wykrywalny \\
+            \bottomrule
+        \end{tabular}
+        \caption{Weryfikacja demonstratora}
+    \end{table}
+\end{frame}
+
+\section{Wnioski}
+\begin{frame}{Wnioski zespołu}
+    \begin{enumerate}
+        \item Tak, logi zawierają każdą próbę ataku.
+        \item Logi zdradzają narzędzia (hydra, nmap, tsql) i hasła.
+        \item Błędy OpenCanary, uprawnienia Cowrie i dostęp do hosta w Dockerze.
+        \item Spójny profil systemu w Cowrie, SMB, SIEM.
+    \end{enumerate}
+\end{frame}
+
+\section{Źródła}
+\begin{frame}{Bibliografia i dokumentacja}
+    \small
+    \begin{thebibliography}{99}
+        \bibitem{cowrie} Cowrie, \emph{Documentation}, \url{https://docs.cowrie.org/}.
+        \bibitem{oc} Thinkst, \emph{OpenCanary}, \url{https://opencanary.readthedocs.io/}.
+        \bibitem{docker} Docker, \emph{Documentation}, \url{https://docs.docker.com/}.
+        \bibitem{spitzner} L. Spitzner, \emph{Honeypots: Tracking Hackers}, Addison-Wesley, 2002.
+    \end{thebibliography}
+\end{frame}
+
+\begin{frame}[plain]
+    \centering
+    {\Huge\bfseries\color{CyberGreen} Dziękujemy!}
+\end{frame}
+
+\end{document}

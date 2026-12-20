@@ -1,0 +1,22 @@
+FROM docker.io/library/python:3.12-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential libffi-dev libssl-dev \
+ && pip install --no-cache-dir opencanary \
+ && apt-get purge -y build-essential \
+ && apt-get autoremove -y \
+ && rm -rf /var/lib/apt/lists/*
+
+# Bug w opencanary 0.9.10: skorka basicLogin nie ma redirect.html, wiec "GET /" konczy sie 500.
+RUN SKIN=$(python -c "import opencanary.modules, os; print(os.path.join(os.path.dirname(opencanary.modules.__file__), 'data/http/skin'))") \
+ && [ -f "$SKIN/basicLogin/redirect.html" ] || cp "$SKIN/nasLogin/redirect.html" "$SKIN/basicLogin/redirect.html"
+
+# Bug w opencanary 0.9.10: haslo MSSQL nie trafia do logu (ord() na int i .decode() na str,
+# wyjatek wyciszany przez "except Exception: pass"). Dekodujemy bajty -> bytes -> utf-16.
+RUN F=$(python -c "import opencanary.modules, os; print(os.path.join(os.path.dirname(opencanary.modules.__file__), 'mssql.py'))") \
+ && sed -i 's/_fdata = "".join(map(decodePassChar, _fdata))/_fdata = bytes(ord(decodePassChar(chr(b))) for b in _fdata)/' "$F" \
+ && ! grep -q 'join(map(decodePassChar' "$F"
+
+RUN mkdir -p /var/log/opencanary /etc/opencanaryd
+
+CMD ["opencanaryd", "--dev"]
