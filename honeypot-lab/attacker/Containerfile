@@ -1,0 +1,9 @@
+FROM docker.io/library/alpine:3.20
+
+# Narzedzia instalowane przy budowie - w sieci labnet kontener nie ma juz internetu.
+RUN apk add --no-cache \
+      bash nmap nmap-scripts hydra curl openssh-client sshpass \
+      busybox-extras lftp freetds python3
+
+WORKDIR /root
+CMD ["sleep", "infinity"]
