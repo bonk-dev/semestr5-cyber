@@ -83,7 +83,7 @@
         \begin{enumerate}
             \item Cowrie („Linux”), OpenCanary („Windows”), atakujący.
             \item nmap, hydra, ssh, lftp, tsql, curl.
-            \item Podman, sieć \texttt{labnet} (\texttt{internal}).
+            \item Docker Compose, sieć \texttt{labnet} (\texttt{internal}, \texttt{isolated}).
         \end{enumerate}
         \column{0.48\textwidth}
         \textbf{Organizacja zespołu}
@@ -107,7 +107,7 @@
 
 \begin{frame}{Demonstracja rozwiązania}
     \begin{block}{Pokaz praktyczny}
-        \texttt{podman-compose up -d --build}, ataki z \texttt{hp-attacker}, \texttt{tail -f} logów.
+        \texttt{docker compose up -d --build}, ataki z \texttt{hp-attacker}, \texttt{tail -f} logów.
     \end{block}
     \begin{itemize}
         \item Hydra znajduje \texttt{admin/Backup2024!}, Cowrie zapisuje każdą próbę.
@@ -141,7 +141,7 @@
     \begin{enumerate}
         \item Tak, logi zawierają każdą próbę ataku.
         \item Logi zdradzają narzędzia (hydra, nmap, tsql) i hasła.
-        \item Błędy OpenCanary, brak \texttt{NET\_RAW}, wykrywalność Cowrie.
+        \item Błędy OpenCanary, uprawnienia Cowrie i dostęp do hosta w Dockerze.
         \item Spójny profil systemu w Cowrie, SMB, SIEM.
     \end{enumerate}
 \end{frame}
@@ -152,17 +152,9 @@
     \begin{thebibliography}{99}
         \bibitem{cowrie} Cowrie, \emph{Documentation}, \url{https://docs.cowrie.org/}.
         \bibitem{oc} Thinkst, \emph{OpenCanary}, \url{https://opencanary.readthedocs.io/}.
-        \bibitem{podman} Podman, \emph{Documentation}, \url{https://docs.podman.io/}.
+        \bibitem{docker} Docker, \emph{Documentation}, \url{https://docs.docker.com/}.
         \bibitem{spitzner} L. Spitzner, \emph{Honeypots: Tracking Hackers}, Addison-Wesley, 2002.
     \end{thebibliography}
-\end{frame}
-
-\begin{frame}{Pytania i dyskusja}
-    \centering
-    {\LARGE\color{CyberForest} Pytania?}
-    \vspace{0.6cm}
-
-    {\large Zapraszamy do dyskusji.}
 \end{frame}
 
 \begin{frame}[plain]

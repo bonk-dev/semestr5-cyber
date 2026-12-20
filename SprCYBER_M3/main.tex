@@ -107,7 +107,7 @@
 Celem projektu było zrealizowanie tematu "6.1. Budowa honeypota w odizolowanym laboratorium". Rezultatem było zbudowanie honeypota działającego w odizolowanej sieci z kilku komponentów, przeprowadzenie ataków i analiza logów.
 
 W ramach projektu zbudowano laboratorium złożone z trzech kontenerów
-uruchamianych przez Podmana/Dockera w wewnętrznej sieci bez dostępu do internetu:
+uruchamianych przez Dockera w wewnętrznej sieci bez dostępu do internetu:
 \begin{itemize}
   \item \textbf{Cowrie}~\cite{cowrie_docs}, czyli średniointerakcyjny honeypot SSH/Telnet
         udający serwer Linux,
@@ -187,6 +187,7 @@ rozdz.~\ref{sec:ograniczenia}), integracja z systemem SIEM.
 \toprule
 \textbf{Element} & \textbf{Wersja / opis} \\
 \midrule
+Silnik kontenerów & Docker Engine 29.10.2, Docker Compose v5.8.1; testy na Debianie 13~\cite{docker_engine} \\
 Cowrie & obraz \texttt{docker.io/cowrie/cowrie:latest}, wersja v3.1.12 (etykieta obrazu) na bazie \texttt{distroless/python3-debian13}~\cite{cowrie_github} \\
 OpenCanary & 0.9.10 (pakiet \texttt{pip}), obraz budowany z \texttt{python:3.12-slim}~\cite{opencanary_github} \\
 Kontener atakującego & Alpine 3.20.10, Nmap 7.95~\cite{nmap_man}, Hydra 9.5~\cite{hydra}, curl 8.14.1, \texttt{sshpass}, \texttt{lftp}, FreeTDS (\texttt{tsql}) \\
@@ -257,7 +258,7 @@ przedstawia przepływ ruchu, odcięcie od świata zewnętrznego oraz miejsce zap
     \node[draw=gray, thick, rounded corners=8pt, inner sep=10pt,
           fit=(labnet)(lc)(lo)] (host) {};
   \end{scope}
-  \node[lbl, text=gray!60!black, anchor=north] at (host.south) {\textbf{Host}: Arch Linux, rootless Podman 6.2.1 (katalog \texttt{honeypot-lab/})};
+  \node[lbl, text=gray!60!black, anchor=north] at (host.south) {\textbf{Host}: Docker Engine + Docker Compose (katalog \texttt{honeypot-lab/})};
 
   % świat zewnętrzny
   \node[ext, text width=2.8cm, above=1.2cm of host.north west, anchor=south west] (inet) {Internet};
@@ -287,7 +288,7 @@ co pozwala testować zarówno rekonesans, jak i ataki na różne protokoły.
 \toprule
 \textbf{Narzędzie} & \textbf{Zastosowanie w projekcie} \\
 \midrule
-Podman/Docker & uruchomienie i izolacja kontenerów, sieć \texttt{labnet} \\
+Docker, Docker Compose~\cite{docker_compose} & uruchomienie i izolacja kontenerów, sieć \texttt{labnet} \\
 Cowrie~\cite{cowrie_docs} & honeypot SSH/Telnet, log JSON, nagrania TTY, przechwytywanie plików \\
 OpenCanary~\cite{opencanary_docs} & honeypot FTP/HTTP/MSSQL/RDP, log JSON \\
 Nmap~\cite{nmap_man} & skanowanie portów i wersji usług, skrypt NSE \texttt{rdp-ntlm-info}~\cite{nmap_rdp_ntlm} \\
@@ -318,14 +319,19 @@ README.md                        # instrukcja uruchomienia i test dymny
 networks:
   labnet:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
     ipam:
       config:
         - subnet: 10.66.0.0/24
 \end{lstlisting}
 Opcja \texttt{internal: true} tworzy sieć bez bramy wyjściowej: kontenery widzą się
-nawzajem, ale nie mają trasy do internetu ani do sieci hosta~\cite{podman_network_create}.
-Jest to główny mechanizm izolacji laboratorium i zapewnienia
-\enquote{kontrolowanych źródeł ruchu}. Stałe adresy (\texttt{ipv4\_address})
+nawzajem, ale nie mają trasy do internetu~\cite{docker_bridge}. Sama ta opcja nie odcina
+jednak hosta: Docker nadaje mostowi adres (tu 10.66.0.1), przez który kontenery dosięgają
+usług hosta. Tryb \texttt{gateway\_mode\_ipv4: isolated} sprawia, że most nie dostaje adresu,
+więc ruch między kontenerami a hostem jest niemożliwy w obie strony~\cite{docker_gateway}
+(rozdz.~\ref{sec:problemy}). Razem z brakiem publikowanych portów jest to główny mechanizm
+izolacji laboratorium i zapewnienia \enquote{kontrolowanych źródeł ruchu}. Stałe adresy (\texttt{ipv4\_address})
 ułatwiają analizę logów, bo każdy adres jednoznacznie wskazuje rolę hosta.
 Izolację potwierdza test z kontenera atakującego (kryterium K3):
 \begin{lstlisting}
@@ -343,7 +349,7 @@ cowrie:
   networks:
     labnet:
       ipv4_address: 10.66.0.10
-  userns_mode: "keep-id:uid=999,gid=999"
+  user: "${LAB_UID:-1000}:${LAB_GID:-1000}"
   sysctls:
     net.ipv4.ip_unprivileged_port_start: "0"
   environment:
@@ -366,13 +372,14 @@ Najważniejsze ustawienia:
   \item \textbf{Baner SSH} udaje aktualny serwer Ubuntu zamiast domyślnego banera Cowrie:\\
         \texttt{SSH-2.0-OpenSSH\_9.6p1 Ubuntu-3ubuntu13.5}.
   \item \textbf{Porty 22 i 23 zamiast domyślnych 2222/2223.} Proces Cowrie działa jako
-        nieuprzywilejowany użytkownik (UID 999). Ustawienie\\
+        nieuprzywilejowany użytkownik. Ustawienie\\
         \texttt{net.ipv4.ip\_unprivileged\_port\_start=0}\\ obowiązuje tylko w przestrzeni
         sieciowej kontenera i pozwala mu nasłuchiwać na portach poniżej 1024 bez
         dodatkowych uprawnień i bez przekierowań portów.
-  \item \textbf{\texttt{userns\_mode: keep-id:uid=999,gid=999}} mapuje UID użytkownika hosta
-        na UID 999 w kontenerze. Pliki logów zapisywane przez Cowrie w wolumenach należą
-        więc na hoście do zwykłego użytkownika i można je czytać bez \texttt{sudo}.
+  \item \textbf{\texttt{user: "\$\{LAB\_UID:-1000\}:\$\{LAB\_GID:-1000\}"}} uruchamia Cowrie
+        z UID i GID użytkownika hosta (domyślnie 1000) zamiast wbudowanego UID 999. Cowrie
+        może dzięki temu pisać do katalogów \texttt{logs/}, a pliki należą na hoście do
+        zwykłego użytkownika (rozdz.~\ref{sec:problemy}).
   \item \textbf{Wolumeny} \texttt{var/log/cowrie} (log JSON) oraz \texttt{var/lib/cowrie}
         (nagrania TTY, przechwycone pliki, klucze hosta) są montowane z katalogu
         \texttt{logs/}, więc dane przetrwają usunięcie kontenera.
@@ -432,8 +439,8 @@ uruchamia demona na pierwszym planie, co jest wymagane w kontenerze.
 Banery FTP (\enquote{Microsoft FTP Service}) i HTTP (\texttt{Microsoft-IIS/10.0}) oraz wersja
 MSSQL 2012 są spójne z profilem stacji Windows~\cite{opencanary_config}. SSH i Telnet
 są wyłączone, bo obsługuje je Cowrie. Moduł \texttt{portscan} działa przez reguły
-\texttt{iptables} z logowaniem pakietów, czego nie da się sensownie użyć w kontenerze
-rootless, więc jest wyłączony. \textbf{SMB świadomie pominięto}:
+\texttt{iptables} z logowaniem pakietów, co wymaga dostępu do zapory i logów jądra
+hosta, więc jest wyłączony. \textbf{SMB świadomie pominięto}:
 w OpenCanary moduł SMB nie emuluje protokołu, tylko czyta log audytu z~prawdziwego
 serwera Samby, co wymagałoby zainstalowania i skonfigurowania Samby w kontenerze.
 Logger zapisuje zdarzenia jako JSON (jeden obiekt w wierszu) na standardowe wyjście
@@ -463,8 +470,8 @@ attacker:
 Narzędzia są instalowane podczas budowy obrazu, gdy builder ma jeszcze dostęp do
 sieci. Po uruchomieniu w \texttt{labnet} kontener nie może już niczego pobrać.
 Słowniki (6 loginów, 8 haseł, wśród nich poprawne \texttt{Backup2024!}) są montowane
-tylko do odczytu. Uprawnienia \texttt{NET\_RAW} i \texttt{NET\_ADMIN} są potrzebne do
-skanów SYN (rozdz.~\ref{sec:problemy}).
+tylko do odczytu. Uprawnienie \texttt{NET\_RAW} (surowe gniazda, potrzebne do skanów SYN
+\texttt{nmap -sS}) Docker nadaje domyślnie; \texttt{cap\_add} zapisuje je jawnie.
 
 \subsubsection{Zbieranie logów}
 Oba honeypoty zapisują logi w formacie JSON lines, czyli jeden obiekt JSON w wierszu,
@@ -494,29 +501,41 @@ tail -f logs/cowrie/log/cowrie.json | jq -c \
 
 \subsubsection{Uruchomienie}
 \begin{lstlisting}[caption={Uruchomienie i reset środowiska}]
-podman-compose up -d --build      # budowa obrazow i start
-podman-compose ps
-podman-compose exec attacker bash # powloka atakujacego
+docker compose up -d --build      # budowa obrazow i start
+docker compose ps
+docker compose exec attacker bash # powloka atakujacego
 
-podman-compose down               # reset danych
-find logs -type f ! -name .gitkeep -delete
+docker compose down               # zatrzymanie
+./clear-logs.sh                   # reset danych (usuwa pliki z logs/, zostawia .gitkeep)
 \end{lstlisting}
 
 \subsection{Problemy napotkane i rozwiązane}\label{sec:problemy}
 
-\paragraph{1. \texttt{nmap}: \enquote{dnet: Failed to open device eth0}.}
-Skan SYN (\texttt{-sS}) i wykrywanie systemu (\texttt{-O}) wymagają surowych gniazd.
-Od Podmana 4 domyślny zestaw uprawnień kontenera (\texttt{default\_capabilities}
-w \texttt{containers.conf}) nie zawiera \texttt{CAP\_NET\_RAW}~\cite{containers_conf}.
-Na hoście lista domyślna to CHOWN, DAC\_OVERRIDE, FOWNER, FSETID, KILL,
-NET\_BIND\_SERVICE, SETFCAP, SETGID, SETPCAP, SETUID i SYS\_CHROOT. Dlatego \texttt{nmap}
-uruchomiony jako root w kontenerze nie mógł otworzyć urządzenia sieciowego.
-Obejściem był skan połączeniowy \texttt{nmap --unprivileged -sT}, który nie wymaga
-surowych gniazd. Docelowo dodano \texttt{cap\_add: [NET\_RAW, NET\_ADMIN]} w serwisie
-\texttt{attacker}. W trybie rootless uprawnienia te działają tylko w przestrzeni nazw
-użytkownika i sieci kontenera, a nie na hoście.
+\paragraph{1. Cowrie nie zapisuje logów, SSH się nie uruchamia.}
+Obraz Cowrie działa jako użytkownik o UID 999, a katalogi \texttt{logs/} montowane z hosta
+należą do użytkownika hosta (zwykle UID 1000). Cowrie nie mógł więc zapisać kluczy hosta SSH:
+\begin{lstlisting}
+builtins.PermissionError: [Errno 13] Permission denied: 'var/lib/cowrie/ssh_host_rsa_key.pub'
+\end{lstlisting}
+Skutkiem był brak usługi SSH na porcie 22 (działał tylko Telnet) i brak pliku
+\texttt{cowrie.json}. Zmiana właściciela katalogów (\texttt{chown 999}) wymagałaby od każdego
+użytkownika dodatkowego kroku z \texttt{sudo}. Zamiast tego serwis uruchamia Cowrie
+z UID i GID użytkownika hosta (\texttt{user:} w \texttt{compose.yaml}, domyślnie
+\texttt{1000:1000}, nadpisywalne zmiennymi \texttt{LAB\_UID}/\texttt{LAB\_GID})~\cite{docker_compose_services}.
+Cowrie nie potrzebuje do działania konkretnego UID, a pliki w \texttt{logs/} należą od razu
+do użytkownika hosta.
 
-\paragraph{2. HTTP 500 na \texttt{GET /} w OpenCanary.}
+\paragraph{2. Kontenery w sieci \texttt{internal} dosięgają usług hosta.}
+Test z kontenera atakującego pokazał, że mimo \texttt{internal: true} łączy się on z serwerem
+SSH hosta pod adresem mostu 10.66.0.1, a host łączy się z honeypotami. Docker w sieci
+wewnętrznej nadaje mostowi adres, a usługi hosta nasłuchujące na \texttt{0.0.0.0} są pod nim
+dostępne~\cite{docker_gateway}. Rozwiązanie: opcja sieci
+\texttt{com.docker.network.bridge.gateway\_mode\_ipv4: isolated}, przy której most nie dostaje
+adresu. Po zmianie z kontenera atakującego nie da się połączyć ani z 10.66.0.1:22, ani
+z~adresem hosta w sieci LAN, a host nie dociera do 10.66.0.20:80. Łączność z internetem
+nadal jest zablokowana (\texttt{curl: (6) Could not resolve host}).
+
+\paragraph{3. HTTP 500 na \texttt{GET /} w OpenCanary.}
 W OpenCanary 0.9.10 żądanie \texttt{GET /} jest przekierowywane przez metodę
 \texttt{\_redirect\_to()} w \texttt{modules/http.py}, która czyta plik \texttt{redirect.html}
 ze skórki. Skórka \texttt{basicLogin} tego pliku nie zawiera, więc serwer zgłaszał
@@ -525,23 +544,25 @@ a sama usługa była przez to łatwa do zdemaskowania. Rozwiązanie (listing obr
 OpenCanary): podczas budowy obrazu brakujący plik jest kopiowany ze skórki
 \texttt{nasLogin}. Dodatkowo włączono \texttt{http.log\_redirect\_request}, żeby samo
 wejście na stronę główną było rejestrowane jako zdarzenie 3003. Skuteczność poprawki
-widać w logu z drugiego przebiegu testów: żądania \texttt{GET /} wysłane przez skan
-\texttt{nmap -sV} (11:42:30 i 11:43:05, \texttt{USERAGENT: "<not supplied>"}) oraz przez
-\texttt{curl} (11:43:34, \texttt{USERAGENT: "curl/8.14.1"}) zostały zapisane jako zdarzenia
+widać w logu z przebiegu testów (\texttt{logs-testy.zip}): żądania \texttt{GET /} wysłane przez skan
+\texttt{nmap -sV} (12:19:01 i 12:19:36 UTC, \texttt{USERAGENT: "<not supplied>"}) oraz przez
+\texttt{curl} (12:19:49, \texttt{USERAGENT: "curl/8.14.1"}) zostały zapisane jako zdarzenia
 3003 (\texttt{PATH: "/"}).
 
-\paragraph{3. \texttt{wget} w sesji Cowrie kończy się błędem rozwiązywania nazwy.}
+\paragraph{4. \texttt{wget} w sesji Cowrie kończy się błędem rozwiązywania nazwy.}
 Komenda \texttt{wget http://10.66.0.100/x.sh} zwróciła \texttt{Resolving 10.66.0.100 \ldots{}
 failed: Temporary failure in name resolution}. To nie jest błąd konfiguracji, tylko celowe
 zachowanie Cowrie: przed pobraniem sprawdzana jest funkcja \texttt{communication\_allowed()},
 która blokuje adresy z sieci prywatnych, a atakującemu pokazywany jest symulowany błąd DNS
 (kod \texttt{cowrie/commands/wget.py} w użytym obrazie). Komenda i tak trafia do logu
 (\texttt{cowrie.command.input}). W odizolowanej sieci zdalny serwer i tak nie byłby
-osiągalny. Przechwytywanie plików można natomiast pokazać przez przesłanie pliku przez
-\texttt{scp}: Cowrie zapisuje wtedy zdarzenie \texttt{cowrie.session.file\_upload}, a plik
-trafia do \texttt{lib/downloads/} pod nazwą równą jego skrótowi SHA-256.
+osiągalny. Przechwytywanie plików pokazano więc przez przesłanie pliku \texttt{x.sh}
+(\texttt{echo pwned}, 11~B) przez \texttt{scp}. Cowrie zapisał zdarzenie
+\texttt{cowrie.session.file\_upload}, a plik trafił do \texttt{lib/downloads/} pod nazwą równą
+jego skrótowi SHA-256:\\
+\sha{33512980d598fb73560910c9cf955332050366f9c25619c47ab9d14f329c195c}.
 
-\paragraph{4. Hasło MSSQL nie trafia do logu.}
+\paragraph{5. Hasło MSSQL nie trafia do logu.}
 W pierwszym przebiegu testów zdarzenie 9001 zawierało login (\texttt{sa}), ale nie zawierało hasła, choć
 \texttt{tsql} je wysłał. Przyczyną jest błąd w \texttt{modules/mssql.py} OpenCanary 0.9.10.
 Hasło w pakiecie TDS LOGIN7 jest zaciemnione (XOR z \texttt{0xA5} i zamiana półbajtów), a kod
@@ -565,7 +586,7 @@ UTF-16, a sama formuła dekodowania pozostaje bez zmian. Ostatni warunek
 OpenCanary poprawi ten błąd, \texttt{sed} nic nie zmieni i budowa nadal przejdzie.
 
 Po przebudowie obrazu testy powtórzono. Polecenie
-\texttt{tsql -H 10.66.0.20 -p 1433 -U sa -P sa} dało o 11:43:41 zdarzenie 9001 z polami
+\texttt{tsql -H 10.66.0.20 -p 1433 -U sa -P sa} dało o 12:19:49 UTC zdarzenie 9001 z polami
 \texttt{"UserName": "sa"} i \texttt{"Password": "sa"}, więc hasło trafia już do logu.
 
 % ---------------------------------------------------------------------
@@ -620,22 +641,24 @@ Do wstawienia: listing (lub fragmenty) skryptu, opis uruchomienia, tabele i wykr
 
 \subsection{Podsumowanie}
 Zbudowano działające, odizolowane laboratorium honeypotów uruchamiane jednym
-poleceniem \texttt{podman-compose up -d --build}. Środowisko emuluje dwa typy systemów:
+poleceniem \texttt{docker compose up -d --build}. Środowisko emuluje dwa typy systemów:
 serwer Linux (Cowrie: SSH, Telnet) i stację Windows (OpenCanary: FTP, HTTP, MSSQL, RDP).
 Jedynym źródłem ruchu jest kontrolowany kontener atakującego. W teście funkcjonalnym
-zebrano 185~zdarzeń Cowrie i 16~zdarzeń OpenCanary (w tym 11~dotyczących ruchu
+zebrano 191~zdarzeń Cowrie i 17~zdarzeń OpenCanary (w tym 12~dotyczących ruchu
 atakującego, wszystkie z adresu 10.66.0.100). Zarejestrowano rekonesans, 48 z 48~prób
-ataku słownikowego, komendy wykonane po przejęciu konta, nagranie sesji TTY, logowania
-do FTP i MSSQL (wraz z hasłem), połączenia RDP oraz wejścia na panel HTTP. W trakcie prac
-rozwiązano trzy problemy: brak \texttt{CAP\_NET\_RAW} w rootless Podmanie oraz błąd
-HTTP 500 i utratę hasła MSSQL w OpenCanary 0.9.10. Wyjaśniono też, dlaczego \texttt{wget}
+ataku słownikowego, komendy wykonane po przejęciu konta, nagranie sesji TTY, przesłany
+plik z jego skrótem SHA-256, logowania do FTP, panelu HTTP i MSSQL (wraz z hasłami) oraz
+połączenia RDP. W trakcie prac
+rozwiązano cztery problemy: brak zapisu logów Cowrie i dostęp kontenerów do hosta
+w Dockerze oraz błąd HTTP 500 i utratę hasła MSSQL w OpenCanary 0.9.10. Wyjaśniono też, dlaczego \texttt{wget}
 w sesji Cowrie kończy się symulowanym błędem DNS.
 
 \subsection{Wnioski}
 \begin{itemize}
-  \item Sieć \texttt{internal} w Podmanie razem z brakiem publikowanych portów to prosty
-        i skuteczny sposób spełnienia wymogu \enquote{kontrolowanych źródeł ruchu}.
-        Wymaga to jednak instalowania narzędzi na etapie budowy obrazu.
+  \item Sieć \texttt{internal} w trybie \texttt{isolated} razem z brakiem publikowanych portów
+        to prosty i skuteczny sposób spełnienia wymogu \enquote{kontrolowanych źródeł ruchu}.
+        Samo \texttt{internal} nie wystarcza, bo zostawia kontenerom dostęp do usług hosta.
+        Izolacja wymaga też instalowania narzędzi na etapie budowy obrazu.
   \item Honeypot daje logi o wysokiej wartości diagnostycznej: z samych zdarzeń da się
         odczytać narzędzie (\texttt{SSH-2.0-libssh\_0.10.6} dla hydry, \texttt{USERNAME: "nmap"}
         w RDP, \texttt{AppName: TSQL} w MSSQL), użyte dane uwierzytelniające i kolejność działań.

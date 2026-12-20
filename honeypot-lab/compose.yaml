@@ -2,7 +2,11 @@ name: honeypot-lab
 
 networks:
   labnet:
+    # internal: brak bramy do internetu; gateway_mode isolated: most nie dostaje
+    # adresu na hoscie, wiec kontenery nie dosiegna tez uslug samego hosta.
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
     ipam:
       config:
         - subnet: 10.66.0.0/24
@@ -16,7 +20,9 @@ services:
     networks:
       labnet:
         ipv4_address: 10.66.0.10
-    userns_mode: "keep-id:uid=999,gid=999"
+    # Cowrie pisze do ./logs jako uzytkownik hosta (domyslnie 1000:1000), wiec nie trzeba chown.
+    # Inny UID/GID: LAB_UID=$(id -u) LAB_GID=$(id -g) docker compose up -d
+    user: "${LAB_UID:-1000}:${LAB_GID:-1000}"
     sysctls:
       net.ipv4.ip_unprivileged_port_start: "0"
     environment:
