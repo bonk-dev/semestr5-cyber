@@ -327,6 +327,12 @@ nawzajem, ale nie mają trasy do internetu ani do sieci hosta~\cite{podman_netwo
 Jest to główny mechanizm izolacji laboratorium i zapewnienia
 \enquote{kontrolowanych źródeł ruchu}. Stałe adresy (\texttt{ipv4\_address})
 ułatwiają analizę logów, bo każdy adres jednoznacznie wskazuje rolę hosta.
+Izolację potwierdza test z kontenera atakującego (kryterium K3):
+\begin{lstlisting}
+attacker:~# curl -m 5 https://example.com || echo "OK: brak internetu"
+curl: (6) Could not resolve host: example.com
+OK: brak internetu
+\end{lstlisting}
 
 \subsubsection{Cowrie: \enquote{serwer Linux} \texttt{srv-backup01}}
 \begin{lstlisting}[caption={Serwis \texttt{cowrie} w \texttt{compose.yaml}}]
