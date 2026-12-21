@@ -88,9 +88,9 @@
 \par
 \textit{Dawid Pągowski}
 \par
-\textit{OSOBA 2}
+\textit{Bartłomiej Łokaj}
 \par
-\textit{OSOBA 3}
+\textit{Paweł Świderski}
 \end{flushright}
 \vfill
 \begin{center}Gliwice, 2026/2027\end{center}
@@ -131,10 +131,13 @@ Dawid Pągowski & architekt i administrator środowiska &
   izolacja sieci, zbieranie logów, testy funkcjonalne, rozwiązywanie problemów,
   demonstracja \\
 \addlinespace
-OSOBA 2 & do ustalenia (zadanie A lub B) & \dou{} (zadanie A: scenariusze ataków,
-  albo zadanie B: analiza zdarzeń; zob. rozdz.~\ref{sec:zadA} i~\ref{sec:zadB}) \\
+Bartłomiej Łokaj & analityk (blue team, zadanie B) &
+  analiza zdarzeń z logów honeypotów: skrypt w Pythonie, statystyki i wykresy,
+  mapowanie na MITRE ATT\&CK (rozdz.~\ref{sec:zadB}) \\
 \addlinespace
-OSOBA 3 & do ustalenia (zadanie A lub B) & \dou{} (zadanie, którego nie wybrała OSOBA 2) \\
+Paweł Świderski & atakujący (red team, zadanie A) &
+  powtarzalne scenariusze ataków (\texttt{attack.sh}) z kontenera atakującego,
+  rozpoznanie honeypota (rozdz.~\ref{sec:zadA}) \\
 \bottomrule
 \end{tabularx}
 \caption{Skład zespołu i podział zadań}
@@ -171,8 +174,8 @@ rozdz.~\ref{sec:ograniczenia}), integracja z systemem SIEM.
 2 & \texttt{compose.yaml}, obrazy OpenCanary i atakującego, sieć \texttt{labnet} & Dawid Pągowski \\
 3 & Konfiguracja Cowrie (baner, \texttt{userdb.txt}) i OpenCanary (usługi, skórka HTTP) & Dawid Pągowski \\
 4 & Testy funkcjonalne, usuwanie problemów, utrwalenie logów & Dawid Pągowski \\
-5 & Powtarzalne scenariusze ataków (\texttt{attack.sh}) & OSOBA 2 / OSOBA 3 (zadanie A) \\
-6 & Skrypt analityczny, wykresy, mapowanie na MITRE ATT\&CK & OSOBA 2 / OSOBA 3 (zadanie B) \\
+5 & Powtarzalne scenariusze ataków (\texttt{attack.sh}) & Paweł Świderski (zadanie A) \\
+6 & Skrypt analityczny, wykresy, mapowanie na MITRE ATT\&CK & Bartłomiej Łokaj (zadanie B) \\
 7 & Dokumentacja i demonstracja & cały zespół \\
 \bottomrule
 \end{tabularx}
@@ -206,12 +209,12 @@ Kontener atakującego & Alpine 3.20.10, Nmap 7.95~\cite{nmap_man}, Hydra 9.5~\ci
   \item[K4.] Skrypt analityczny (zadanie B) generuje z logów raport z tabelami i wykresami.
 \end{enumerate}
 
-\todobox{OSOBA 2 / OSOBA 3: kryteria sukcesu}{%
+\todobox{Bartłomiej Łokaj / Paweł Świderski: kryteria sukcesu}{%
 \begin{itemize}
-  \item Zadanie A: dopisać pełną listę scenariuszy z \texttt{attack.sh}, do której odnosi się K1
+  \item Zadanie A (Paweł Świderski): dopisać pełną listę scenariuszy z \texttt{attack.sh}, do której odnosi się K1
         (rekonesans \texttt{-sT}/\texttt{-sS}, brute force SSH, sesja po włamaniu, FTP, HTTP, MSSQL, RDP,
         fingerprinting).
-  \item Zadanie B: doprecyzować K4 (jakie tabele i wykresy, w jakim formacie raport, np. PNG + CSV),
+  \item Zadanie B (Bartłomiej Łokaj): doprecyzować K4 (jakie tabele i wykresy, w jakim formacie raport, np. PNG + CSV),
         a następnie ocenić spełnienie K1 i K4.
 \end{itemize}}
 
@@ -591,7 +594,7 @@ Po przebudowie obrazu testy powtórzono. Polecenie
 
 % ---------------------------------------------------------------------
 \subsection{Scenariusze ataków (zadanie A)}\label{sec:zadA}
-\noindent\textbf{Autor: OSOBA 2 / OSOBA 3 -- do uzupełnienia}
+\noindent\textbf{Autor: Paweł Świderski -- do uzupełnienia}
 
 \todobox{zadanie A, red team (kontrolowane źródło ruchu)}{%
 Przygotować powtarzalny skrypt \texttt{attack.sh} uruchamiany w kontenerze \texttt{attacker}
@@ -615,7 +618,7 @@ zrzuty ekranu z wykonania.}
 
 % ---------------------------------------------------------------------
 \subsection{Analiza zdarzeń (zadanie B)}\label{sec:zadB}
-\noindent\textbf{Autor: OSOBA 2 / OSOBA 3 -- do uzupełnienia}
+\noindent\textbf{Autor: Bartłomiej Łokaj -- do uzupełnienia}
 
 \todobox{zadanie B, blue team (analiza zdarzeń)}{%
 Napisać skrypt w Pythonie (\texttt{pandas}, \texttt{matplotlib}) parsujący
@@ -709,11 +712,11 @@ w sesji Cowrie kończy się symulowanym błędem DNS.
         aby zademonstrować pobieranie plików przez \texttt{wget}.
 \end{itemize}
 
-\todobox{OSOBA 2 / OSOBA 3: wnioski z zadań A i B}{%
+\todobox{Bartłomiej Łokaj / Paweł Świderski: wnioski z zadań A i B}{%
 \begin{itemize}
-  \item Zadanie A: skuteczność ataków i fingerprintingu (co udało się ustalić o celu,
+  \item Zadanie A (Paweł Świderski): skuteczność ataków i fingerprintingu (co udało się ustalić o celu,
         czy honeypot dał się rozpoznać).
-  \item Zadanie B: najważniejsze obserwacje z analizy (rozkład zdarzeń, ranking haseł, oś czasu),
+  \item Zadanie B (Bartłomiej Łokaj): najważniejsze obserwacje z analizy (rozkład zdarzeń, ranking haseł, oś czasu),
         widoczność \texttt{-sT} i \texttt{-sS} w logach, czy wszystkie scenariusze z zadania A
         dały zdarzenia (K1), ocena K4, ewentualne luki w wykrywaniu.
 \end{itemize}}
