@@ -68,3 +68,66 @@ Na zywo: `tail -f logs/cowrie/log/cowrie.json | jq -c '{t:.timestamp,e:.eventid,
 docker compose down
 ./clear-logs.sh
 ```
+
+##Działanie skryptu z atakami
+
+##Funkcje
+
+### recon()
+Skanuje oba cele nmapem na dwa sposoby:
+- TCP connect scan (`-sT`) – pełny handshake, nie wymaga roota, łatwiejszy do wykrycia.
+- SYN scan (`-sS`) – half-open scan, wymaga roota, cichszy; z `-sV` (wersje usług) i `-O` (wykrywanie OS).
+
+Wyniki trafiają do plików w katalogu logów (nmap_sT_linux.txt, nmap_sS_win.txt itd.).
+
+### bruteforce_ssh()
+Atak słownikowy Hydrą na SSH:
+- `-L` / `-P` – listy loginów i haseł,
+- `-t 4` – 4 wątki równolegle,
+- `-f` – zatrzymaj się po pierwszym trafieniu,
+- `-o` – zapis wyniku do pliku.
+
+### post_exploitation_session(user, pass)
+Symuluje działania po włamaniu:
+1. Przez SSH (heredoc) wykonuje komendy rozpoznawcze: whoami, id, uname -a, hostname,
+   ip a / ifconfig, ps aux, netstat/ss, cat /etc/passwd, sudo -l.
+2. Próbuje pobrać nc.exe z hosta Windows (wget) – symulacja ingress tool transfer,
+   w honeypocie zwykle nieudana (oczekiwane).
+3. Wysyła plik testowy przez SCP na zaatakowaną maszynę – symulacja uploadu narzędzia.
+
+### bruteforce_ftp()
+- Próba logowania anonimowego (user anonymous / guest) – sprawdza częsty błąd konfiguracyjny.
+- Właściwy brute force Hydrą na koncie admin.
+
+### bruteforce_http()
+Atak na formularz logowania (/login.aspx) metodą http-post-form; Hydra rozpoznaje
+nieudane próby po tekście "incorrect" w odpowiedzi serwera.
+
+### bruteforce_mssql()
+Brute force na koncie sa (domyślne konto administracyjne MSSQL).
+
+### bruteforce_rdp()
+Brute force na koncie administrator przez RDP; `-t 1` (jedno połączenie naraz),
+bo RDP łatwo się blokuje przy wielu równoczesnych próbach.
+
+### fingerprint_honeypot()
+- Banner grabbing – sprawdza odpowiedzi powitalne usług na każdym porcie (nc).
+- Szczegółowy skan nmapem (-sV -sC -O --version-intensity 9).
+- Lista 10 typowych sygnałów wskazujących na honeypot (materiał informacyjny,
+  nie wykonuje żadnych komend): niespójne bannery, zbyt regularne czasy odpowiedzi,
+  brak naturalnego ruchu wychodzącego, znane stringi silników honeypot
+  (Cowrie, Dionaea, Conpot) itd.
+
+## Kolejność wykonania (main())
+
+1. recon
+2. bruteforce_ssh
+3. post_exploitation_session (dane logowania – docelowo z wyniku Hydry)
+4. bruteforce_ftp
+5. bruteforce_http
+6. bruteforce_mssql
+7. bruteforce_rdp
+8. fingerprint_honeypot
+
+Symuluje pełny łańcuch działań atakującego: rekonesans → brute force →
+działania po włamaniu → atak na pozostałe usługi → próba identyfikacji honeypota.
