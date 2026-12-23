@@ -69,16 +69,14 @@ docker compose down
 ./clear-logs.sh
 ```
 
-##Działanie skryptu z atakami
+## Działanie skryptu z atakami
 
-##Funkcje
+### Funkcje
 
 ### recon()
 Skanuje oba cele nmapem na dwa sposoby:
 - TCP connect scan (`-sT`) – pełny handshake, nie wymaga roota, łatwiejszy do wykrycia.
 - SYN scan (`-sS`) – half-open scan, wymaga roota, cichszy; z `-sV` (wersje usług) i `-O` (wykrywanie OS).
-
-Wyniki trafiają do plików w katalogu logów (nmap_sT_linux.txt, nmap_sS_win.txt itd.).
 
 ### bruteforce_ssh()
 Atak słownikowy Hydrą na SSH:
@@ -131,3 +129,8 @@ bo RDP łatwo się blokuje przy wielu równoczesnych próbach.
 
 Symuluje pełny łańcuch działań atakującego: rekonesans → brute force →
 działania po włamaniu → atak na pozostałe usługi → próba identyfikacji honeypota.
+
+## Uruchomienie skryptu
+```bash
+docker compose exec attacker /scripts/attacks.sh
+```
